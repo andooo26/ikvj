@@ -36,6 +36,14 @@ export interface YouTubeSource {
   url: string;
   quality: Quality;
   muted: boolean;
+  /** The video's own tempo, null until entered or tapped. Reset per video. */
+  bpm: number | null;
+  /** Play at whatever speed brings `bpm` to the clock's BPM (see tempo.ts). */
+  sync: boolean;
+  /** Speed while not synced. Reset per video. */
+  rate: number;
+  /** Keep the pitch when the speed isn't 1x. */
+  keepPitch: boolean;
 }
 
 export interface GenSource {
@@ -102,13 +110,26 @@ export const OUTPUT_NAMES: Record<OutputId, string> = {
   MIX: 'ikvj-MIX',
 };
 
+function initialYouTube(): YouTubeSource {
+  return {
+    kind: 'youtube',
+    url: '',
+    quality: 'highest',
+    muted: false,
+    bpm: null,
+    sync: false,
+    rate: 1,
+    keepPitch: true,
+  };
+}
+
 export function initialState(): AppState {
   return {
     settings: { resolution: '1080p', fps: 60 },
     clock: { bpm: 128, beatEpoch: 0 },
     sources: {
-      A: { kind: 'youtube', url: '', quality: 'highest', muted: false },
-      B: { kind: 'youtube', url: '', quality: 'highest', muted: false },
+      A: initialYouTube(),
+      B: initialYouTube(),
       C: { kind: 'gen', genre: 'techno', intensity: 0.6, tint: 0, seed: 1 },
       D: { kind: 'gen', genre: 'kawaii', intensity: 0.6, tint: 0, seed: 2 },
     },

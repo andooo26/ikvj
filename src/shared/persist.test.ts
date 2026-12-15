@@ -10,7 +10,16 @@ function customized(): AppState {
     clock: { bpm: 140, beatEpoch: 123 },
     sources: {
       ...s.sources,
-      A: { kind: 'youtube', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', quality: 'hd1080', muted: true },
+      A: {
+        ...s.sources.A,
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+        quality: 'hd1080',
+        muted: true,
+        bpm: 128,
+        sync: true,
+        rate: 1.1,
+        keepPitch: false,
+      },
       D: { kind: 'gen', genre: 'dnb', intensity: 0.9, tint: -0.4, seed: 777 },
     },
     mixer: {
@@ -32,7 +41,8 @@ describe('persist round trip', () => {
     expect(restored.settings).toEqual(expected.settings);
     expect(restored.sources).toEqual({
       ...expected.sources,
-      A: { ...expected.sources.A, url: '' }, // the page is never restored
+      // the page is never restored, nor the tempo that went with it
+      A: { ...expected.sources.A, url: '', bpm: null, sync: false, rate: 1 },
     });
     expect(restored.mixer.order).toEqual(expected.mixer.order);
     expect(restored.mixer.opacity).toEqual(expected.mixer.opacity);
@@ -46,7 +56,14 @@ describe('persist round trip', () => {
     expect(saved.sources.A).not.toHaveProperty('url');
     saved.sources.A.url = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
     const restored = fromPersisted(saved, initialState());
-    expect(restored.sources.A).toEqual({ kind: 'youtube', url: '', quality: 'hd1080', muted: true });
+    expect(restored.sources.A).toMatchObject({ url: '', quality: 'hd1080', muted: true });
+  });
+
+  it('keeps a source saved before keepPitch existed', () => {
+    const saved = JSON.parse(JSON.stringify(toPersisted(customized())));
+    delete saved.sources.A.keepPitch;
+    const restored = fromPersisted(saved, initialState());
+    expect(restored.sources.A).toMatchObject({ quality: 'hd1080', muted: true, keepPitch: true });
   });
 
   it('never restores an open projector, a running fade or the beat epoch', () => {
