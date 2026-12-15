@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PlayerStatus, YouTubeSource as YouTubeSourceState, YouTubeSourceId } from '../../../shared/state';
 import { QUALITIES, QUALITY_LABEL, YOUTUBE_HOME, type Quality } from '../../../shared/youtube';
 import { formatTime } from '../format';
 import { command, dispatch } from '../store';
 import { PlayerPreview } from './PlayerPreview';
 
+/** How long the bar holds a new position until the player's status catches up. */
+const SEEK_HOLD_MS = 500;
 const SKIPS = [-3, -1, -0.5, 0.5, 1, 3];
 
 function NavBar({ id, status }: { id: YouTubeSourceId; status: PlayerStatus | undefined }) {
@@ -52,10 +54,34 @@ function Transport({ id, status }: { id: YouTubeSourceId; status: PlayerStatus |
   const time = scrub ?? video?.time ?? 0;
   const duration = video?.duration ?? 0;
   const disabled = !video;
-  const commitScrub = () => {
-    if (scrub !== null) command({ type: 'player/seek', source: id, time: scrub });
-    setScrub(null);
+  const seekRef = useRef<HTMLInputElement>(null);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const scrubTo = (t: number) => {
+    window.clearTimeout(holdTimer.current);
+    setScrub(t);
   };
+  /** The interaction is over: go back to following playback shortly. */
+  const endScrub = () => {
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => setScrub(null), SEEK_HOLD_MS);
+  };
+  // Seek on the native `change` event, which fires once when a drag ends (React's
+  // onChange is `input`). Not on pointerup: the browser is still dragging then,
+  // and resetting the value under it makes it report one more, bogus change.
+  useEffect(() => {
+    const el = seekRef.current;
+    if (!el) return;
+    const onCommit = () => {
+      // Disabled mid-drag = the video went away, and the value with it.
+      if (!el.disabled) command({ type: 'player/seek', source: id, time: Number(el.value) });
+      endScrub();
+    };
+    el.addEventListener('change', onCommit);
+    return () => {
+      el.removeEventListener('change', onCommit);
+      window.clearTimeout(holdTimer.current);
+    };
+  }, [id]);
 
   return (
     <div className="transport">
@@ -79,6 +105,7 @@ function Transport({ id, status }: { id: YouTubeSourceId; status: PlayerStatus |
       ))}
       <span className="num muted">{formatTime(time)}</span>
       <input
+        ref={seekRef}
         className="seek"
         type="range"
         min={0}
@@ -87,9 +114,10 @@ function Transport({ id, status }: { id: YouTubeSourceId; status: PlayerStatus |
         value={Math.min(time, duration || 1)}
         disabled={disabled || duration <= 0}
         aria-label="再生位置"
-        onChange={(e) => setScrub(Number(e.target.value))}
-        onPointerUp={commitScrub}
-        onKeyUp={commitScrub}
+        onChange={(e) => scrubTo(Number(e.target.value))}
+        // Also ends a drag that came back to where it started (no `change`).
+        onLostPointerCapture={endScrub}
+        onBlur={endScrub}
       />
       <span className="num muted">{formatTime(duration)}</span>
       {video && (
