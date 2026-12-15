@@ -81,6 +81,7 @@ export class YouTubePlayer {
   input(ev: PointerInput): void {
     const wc = this.contents();
     if (!wc) return;
+    this.view.boostPreview();
     const x = Math.round(ev.x * VIEW_W);
     const y = Math.round(ev.y * VIEW_H);
     const modifiers = ev.modifiers;
