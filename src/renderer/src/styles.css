@@ -70,7 +70,8 @@ input[type='range'] { accent-color: var(--accent); }
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  /* YouTube pages are read and clicked, so they get most of the height. */
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
   gap: 8px;
   padding: 8px;
   min-height: 0;
@@ -202,7 +203,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .badge {
   position: absolute;
-  top: 8px;
+  bottom: 8px; /* the page's own header is at the top */
   left: 8px;
   padding: 2px 8px;
   border-radius: 4px;
