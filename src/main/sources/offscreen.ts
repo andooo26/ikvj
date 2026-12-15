@@ -21,6 +21,11 @@ import type { Pipeline } from '../pipeline';
 export const VIEW_W = 960;
 export const VIEW_H = 540;
 const PREVIEW_FPS = 30;
+/** While the user is pointing at or scrolling the page, and just after. */
+const PREVIEW_FPS_ACTIVE = 60;
+const PREVIEW_ACTIVE_MS = 1000;
+/** Paints arrive with a few ms of jitter; don't drop one for being early. */
+const PREVIEW_SLACK_MS = 6;
 
 /**
  * A paint texture shared by the engine and the preview. It goes back to
@@ -51,6 +56,7 @@ export class OffscreenView {
   private outputOn = true;
   private previewInFlight = false;
   private lastPreview = 0;
+  private previewActiveUntil = 0;
 
   constructor(
     private readonly id: SourceId,
@@ -106,6 +112,11 @@ export class OffscreenView {
     if (!on) this.deps.pipeline.clearSource(this.id);
   }
 
+  /** The user is interacting with the preview: run it at full rate for a while. */
+  boostPreview(): void {
+    this.previewActiveUntil = performance.now() + PREVIEW_ACTIVE_MS;
+  }
+
   private onPaint(texture: OffscreenSharedTexture): void {
     const lease = new Lease(texture);
     if (this.outputOn) {
@@ -119,7 +130,8 @@ export class OffscreenView {
   private sendPreview(lease: Lease): void {
     const frame = this.deps.previewFrame();
     const now = performance.now();
-    if (!frame || this.previewInFlight || now - this.lastPreview < 1000 / PREVIEW_FPS) return;
+    const fps = now < this.previewActiveUntil ? PREVIEW_FPS_ACTIVE : PREVIEW_FPS;
+    if (!frame || this.previewInFlight || now - this.lastPreview < 1000 / fps - PREVIEW_SLACK_MS) return;
     let imported: Electron.SharedTextureImported;
     lease.retain();
     try {
