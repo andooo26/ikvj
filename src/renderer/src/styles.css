@@ -50,6 +50,7 @@ input[type='range'] { accent-color: var(--accent); }
 
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide top bar must not stretch the tiles */
   grid-template-rows: auto 1fr auto;
   height: 100%;
 }
@@ -69,9 +70,9 @@ input[type='range'] { accent-color: var(--accent); }
 /* ---- 2x2 sources ---- */
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   /* YouTube pages are read and clicked, so they get most of the height. */
-  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr);
   gap: 8px;
   padding: 8px;
   min-height: 0;
@@ -222,6 +223,12 @@ button:disabled { opacity: 0.4; cursor: default; }
   border-top: 1px solid var(--line);
 }
 .transport .skip { padding: 2px 6px; font-size: 12px; }
+.transport button { white-space: nowrap; }
+.tempo { flex-wrap: wrap; }
+.tempo .bpm { width: 64px; padding: 2px 4px; }
+.tempo button { padding: 2px 6px; font-size: 12px; }
+.tempo .tap { width: 40px; }
+.tempo .rate { width: 60px; }
 .playpause { width: 36px; }
 .seek { flex: 1; min-width: 60px; }
 

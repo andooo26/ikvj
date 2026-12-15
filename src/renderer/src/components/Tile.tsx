@@ -45,7 +45,7 @@ export function Tile({
         </button>
       </header>
       {(id === 'A' || id === 'B') && source.kind === 'youtube' && (
-        <YouTubeSource id={id} source={source} status={players[id]} />
+        <YouTubeSource id={id} source={source} status={players[id]} masterBpm={state.clock.bpm} />
       )}
       {(id === 'C' || id === 'D') && source.kind === 'gen' && <GenSource id={id} source={source} />}
     </section>
