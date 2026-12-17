@@ -1,15 +1,32 @@
 /* Injected on YouTube watch pages only: collapse the page to the video. */
 
-/* Everything around the player. */
+/* Show the video and nothing else. An allow-list, because YouTube keeps adding
+   things on top: end screens, the next-video card, info cards ("i"), popups.
+   Hidden by visibility, not display, so the player's own layout and the
+   ad-skipping clicks keep working. */
+body, body * {
+  visibility: hidden !important;
+}
+html body .html5-video-player video.html5-main-video {
+  visibility: visible !important;
+}
+/* The hover preview from a browsing page is a main-video too. */
+html body ytd-video-preview .html5-video-player video.html5-main-video {
+  visibility: hidden !important;
+}
+
+/* Everything around the player: gone entirely, so it costs no layout. */
 #masthead-container, ytd-masthead, #secondary, #secondary-inner,
 #below, #comments, ytd-comments, #chat, #related, tp-yt-app-drawer,
-ytd-merch-shelf-renderer, #owner, #meta, ytd-watch-metadata,
-.ytp-pause-overlay, .ytp-ce-element, .iv-branding {
+ytd-merch-shelf-renderer, #owner, #meta, ytd-watch-metadata {
   display: none !important;
 }
 
 html, body {
   overflow: hidden !important;
+}
+/* Beats YouTube's own dark-theme !important, which shows beside 4:3 videos. */
+html:root:root:root, html:root:root:root body {
   background: #000 !important;
 }
 
@@ -38,11 +55,4 @@ video.html5-main-video {
   height: 100vh !important;
   object-fit: contain !important;
   transform: none !important;
-}
-
-/* The player's own controls and captions; ikvj has its own transport. */
-.ytp-chrome-bottom, .ytp-chrome-top, .ytp-gradient-bottom, .ytp-gradient-top,
-.ytp-progress-bar-container, .ytp-chrome-controls,
-.ytp-caption-window-container, .caption-window, .ytp-caption-segment, .captions-text {
-  display: none !important;
 }
