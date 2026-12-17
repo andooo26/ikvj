@@ -8,7 +8,7 @@ import { playbackRate } from '../../shared/tempo';
 import { pageKind, type PageKind } from '../../shared/youtube';
 import type { Store } from '../store';
 import playerOnlyCss from '../youtube/player-only.css?raw';
-import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, skipBy, togglePlay } from '../youtube/guest';
+import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, settleLayout, skipBy, togglePlay } from '../youtube/guest';
 import { playerSession } from '../youtube/session';
 import { OffscreenView, VIEW_H, VIEW_W, type ViewDeps } from './offscreen';
 
@@ -35,6 +35,8 @@ export interface PlayerDeps extends ViewDeps {
 export class YouTubePlayer {
   private readonly view: OffscreenView;
   private page: PageKind = 'other';
+  /** Bumped by every page change, so a late settleLayout can't act on the next page. */
+  private pageSeq = 0;
   private cursor = 'default';
   private statusTimer: NodeJS.Timeout | null = null;
   private readonly unsubscribe: () => void;
@@ -149,14 +151,15 @@ export class YouTubePlayer {
       this.cursor = CURSORS[type] ?? 'default';
     });
     // YouTube is a SPA: watch <-> browse happens through in-page navigation.
-    wc.on('did-navigate', (_e, url) => this.onNavigated(url));
-    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url));
+    wc.on('did-navigate', (_e, url) => this.onNavigated(url, true));
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url, false));
     wc.on('dom-ready', () => {
       const now = this.deps.store.get();
       const src = now.sources[this.id];
       this.run(inject(setQuality, src.quality));
       this.run(inject(setTempo, playbackRate(src, now.clock.bpm), src.keepPitch));
       this.run(inject(installGuest, playerOnlyCss));
+      if (this.page === 'watch') this.showWhenClean();
     });
     // Links that want a new window open in this one instead.
     wc.setWindowOpenHandler(({ url }) => {
@@ -165,7 +168,7 @@ export class YouTubePlayer {
     });
 
     const url = state.sources[this.id].url;
-    this.setPage(url ? pageKind(url) : 'browse');
+    this.setPage(url ? pageKind(url) : 'browse', true);
     if (url) void wc.loadURL(url).catch(() => {});
   }
 
@@ -173,20 +176,41 @@ export class YouTubePlayer {
     return this.view.contents();
   }
 
-  private setPage(page: PageKind): void {
+  /** `fresh` = a newly loaded document, which the guest isn't in yet. */
+  private setPage(page: PageKind, fresh: boolean): void {
+    const clean = !fresh && this.page === 'watch'; // video to video: already collapsed
     this.page = page;
-    // Browsing YouTube itself must never reach the projector.
-    this.view.setOutput(page !== 'browse');
+    this.pageSeq++;
+    // YouTube's own UI must never reach the projector: black while browsing,
+    // and on a watch page until it has been collapsed to the video.
+    if (page === 'watch' && !clean) {
+      this.view.setOutput(false);
+      if (!fresh) this.showWhenClean(); // a fresh page does this on dom-ready
+    } else if (page !== 'watch') {
+      this.view.setOutput(page !== 'browse');
+    }
+  }
+
+  private showWhenClean(): void {
+    const seq = this.pageSeq;
+    this.contents()
+      ?.mainFrame.executeJavaScript(inject(settleLayout))
+      .then(() => {
+        if (seq === this.pageSeq) this.view.setOutput(true);
+      })
+      .catch(() => {}); // navigated away; the next page decides
   }
 
   private run(code: string): void {
+    // The frame's own method: the WebContents one waits for the page to finish
+    // loading, which on YouTube is long after it has started to show.
     this.contents()
-      ?.executeJavaScript(code)
+      ?.mainFrame.executeJavaScript(code)
       .catch(() => {});
   }
 
-  private onNavigated(url: string): void {
-    this.setPage(pageKind(url));
+  private onNavigated(url: string, fresh: boolean): void {
+    this.setPage(pageKind(url), fresh);
     if (/^https?:/.test(url)) {
       this.deps.store.dispatch({ type: 'youtube/navigated', source: this.id, url });
     }

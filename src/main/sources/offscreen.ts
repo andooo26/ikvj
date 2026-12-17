@@ -110,6 +110,8 @@ export class OffscreenView {
     this.outputOn = on;
     // The last frame must not linger in the output.
     if (!on) this.deps.pipeline.clearSource(this.id);
+    // A still page (a paused video) wouldn't paint again by itself.
+    else this.contents()?.invalidate();
   }
 
   /** The user is interacting with the preview: run it at full rate for a while. */

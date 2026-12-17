@@ -19,6 +19,7 @@ type GuestWindow = Window & {
   /** A nudge in progress: `rate` is in force until `until` (performance.now). */
   __ikvjBend?: { rate: number; sign: number; until: number; timer: number };
   __ikvjApplyTempo?: () => void;
+  __ikvjEnsureLayout?: () => void;
 };
 
 /**
@@ -50,6 +51,8 @@ export function installGuest(css: string): void {
     const head = document.head ?? document.documentElement;
     if (el.parentNode !== head || head.lastChild !== el) head.appendChild(el);
   };
+
+  w.__ikvjEnsureLayout = ensureLayout;
 
   const handleAds = () => {
     const skip = document.querySelector<HTMLElement>(
@@ -124,6 +127,16 @@ export function installGuest(css: string): void {
   };
   tick();
   setInterval(tick, 400);
+}
+
+/**
+ * Hide everything but the video now rather than on the next tick, and resolve
+ * once that is what gets painted. Frames already on their way out still show
+ * the old page, for around 0.1 s on a heavy one, so leave them time to pass.
+ */
+export function settleLayout(): Promise<void> {
+  (window as GuestWindow).__ikvjEnsureLayout?.();
+  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 250)));
 }
 
 export function setQuality(quality: string): void {
