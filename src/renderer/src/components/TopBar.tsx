@@ -1,8 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
   FRAME_RATES,
-  MAX_BPM,
-  MIN_BPM,
   RESOLUTIONS,
   type AppState,
   type FrameRate,
@@ -10,6 +8,7 @@ import {
   type Stats,
 } from '../../../shared/state';
 import { dispatch } from '../store';
+import { BpmInput, roundBpm } from './BpmInput';
 import { LoginControl } from './LoginControl';
 import { ProjectorControl } from './ProjectorControl';
 
@@ -19,17 +18,6 @@ const TAP_WINDOW = 5;
 
 function BpmControl({ bpm }: { bpm: number }) {
   const taps = useRef<number[]>([]);
-  // Local draft so typing "1" on the way to "128" isn't rejected mid-edit.
-  const [draft, setDraft] = useState<string | null>(null);
-
-  const commit = () => {
-    if (draft === null) return;
-    const v = Number(draft);
-    if (Number.isFinite(v)) {
-      dispatch({ type: 'clock/setBpm', bpm: Math.min(MAX_BPM, Math.max(MIN_BPM, v)) });
-    }
-    setDraft(null);
-  };
 
   const tap = () => {
     const now = Date.now();
@@ -41,10 +29,7 @@ function BpmControl({ bpm }: { bpm: number }) {
     const first = t[0];
     if (first !== undefined && t.length >= 2) {
       const bpm = 60000 / ((now - first) / (t.length - 1));
-      dispatch({
-        type: 'clock/setBpm',
-        bpm: Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm * 10) / 10)),
-      });
+      dispatch({ type: 'clock/setBpm', bpm: roundBpm(bpm) });
     }
     // The tap itself is a beat, so the grid lines up with it.
     dispatch({ type: 'clock/sync', at: now });
@@ -53,17 +38,7 @@ function BpmControl({ bpm }: { bpm: number }) {
   return (
     <div className="group">
       <span className="label">BPM</span>
-      <input
-        className="bpm num"
-        type="number"
-        min={MIN_BPM}
-        max={MAX_BPM}
-        step={0.1}
-        value={draft ?? bpm}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && commit()}
-      />
+      <BpmInput bpm={bpm} label="全体の BPM" onCommit={(v) => dispatch({ type: 'clock/setBpm', bpm: v })} />
       <button onClick={tap} title="拍に合わせて数回タップ">
         Tap
       </button>

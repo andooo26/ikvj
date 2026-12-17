@@ -15,6 +15,7 @@ import {
   SOURCE_IDS,
   YOUTUBE_SOURCE_IDS,
 } from './state';
+import { MAX_RATE, MIN_RATE } from './tempo';
 import { QUALITIES } from './youtube';
 
 const sourceId = z.enum(SOURCE_IDS);
@@ -48,6 +49,16 @@ const ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('youtube/navigated'), source: youtubeId, url: z.url().max(8192) }),
   z.object({ type: z.literal('youtube/setQuality'), source: youtubeId, quality: z.enum(QUALITIES) }),
   z.object({ type: z.literal('youtube/setMuted'), source: youtubeId, muted: z.boolean() }),
+  /** The video's own BPM; null = unknown. */
+  z.object({
+    type: z.literal('youtube/setBpm'),
+    source: youtubeId,
+    bpm: z.number().min(MIN_BPM).max(MAX_BPM).nullable(),
+  }),
+  z.object({ type: z.literal('youtube/setSync'), source: youtubeId, on: z.boolean() }),
+  /** Set the speed by hand, which also leaves sync. */
+  z.object({ type: z.literal('youtube/setRate'), source: youtubeId, rate: z.number().min(MIN_RATE).max(MAX_RATE) }),
+  z.object({ type: z.literal('youtube/setKeepPitch'), source: youtubeId, on: z.boolean() }),
   z.object({
     type: z.literal('projector/set'),
     target: z.enum(OUTPUT_IDS).optional(),

@@ -4,10 +4,11 @@
 import type { WebContents } from 'electron';
 import type { Command, PointerInput } from '../../shared/commands';
 import type { AppState, PlayerStatus, YouTubeSourceId } from '../../shared/state';
+import { playbackRate } from '../../shared/tempo';
 import { pageKind, type PageKind } from '../../shared/youtube';
 import type { Store } from '../store';
 import playerOnlyCss from '../youtube/player-only.css?raw';
-import { inject, installGuest, readVideo, seekTo, setQuality, skipBy, togglePlay } from '../youtube/guest';
+import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, skipBy, togglePlay } from '../youtube/guest';
 import { playerSession } from '../youtube/session';
 import { OffscreenView, VIEW_H, VIEW_W, type ViewDeps } from './offscreen';
 
@@ -70,6 +71,8 @@ export class YouTubePlayer {
         return this.run(inject(seekTo, cmd.time));
       case 'player/skip':
         return this.run(inject(skipBy, cmd.delta));
+      case 'player/nudge':
+        return this.run(inject(nudge, cmd.ms));
       case 'player/back':
         if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
         return;
@@ -126,9 +129,14 @@ export class YouTubePlayer {
     }
     const src = next.sources[this.id];
     const was = prev.sources[this.id];
-    if (src === was) return;
     const wc = this.contents();
     if (!wc) return;
+    // Synced videos follow the clock, so this can change without the source.
+    const rate = playbackRate(src, next.clock.bpm);
+    if (rate !== playbackRate(was, prev.clock.bpm) || src.keepPitch !== was.keepPitch) {
+      this.run(inject(setTempo, rate, src.keepPitch));
+    }
+    if (src === was) return;
     if (src.url !== was.url && src.url !== wc.getURL()) void wc.loadURL(src.url).catch(() => {});
     if (src.quality !== was.quality) this.run(inject(setQuality, src.quality));
     if (src.muted !== was.muted) wc.setAudioMuted(src.muted);
@@ -144,7 +152,10 @@ export class YouTubePlayer {
     wc.on('did-navigate', (_e, url) => this.onNavigated(url));
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url));
     wc.on('dom-ready', () => {
-      this.run(inject(setQuality, this.deps.store.get().sources[this.id].quality));
+      const now = this.deps.store.get();
+      const src = now.sources[this.id];
+      this.run(inject(setQuality, src.quality));
+      this.run(inject(setTempo, playbackRate(src, now.clock.bpm), src.keepPitch));
       this.run(inject(installGuest, playerOnlyCss));
     });
     // Links that want a new window open in this one instead.

@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { YOUTUBE_SOURCE_IDS } from './state';
+import { MAX_NUDGE_MS } from './tempo';
 
 const youtubeId = z.enum(YOUTUBE_SOURCE_IDS);
 
@@ -10,6 +11,12 @@ const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('player/togglePlay'), source: youtubeId }),
   z.object({ type: z.literal('player/seek'), source: youtubeId, time: z.number().nonnegative() }),
   z.object({ type: z.literal('player/skip'), source: youtubeId, delta: z.number().min(-3600).max(3600) }),
+  /** Shift the beat by a few ms (+ = ahead) without a seek. */
+  z.object({
+    type: z.literal('player/nudge'),
+    source: youtubeId,
+    ms: z.number().min(-MAX_NUDGE_MS).max(MAX_NUDGE_MS),
+  }),
   z.object({ type: z.literal('player/back'), source: youtubeId }),
   z.object({ type: z.literal('player/reload'), source: youtubeId }),
 ]);

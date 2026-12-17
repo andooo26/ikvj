@@ -5,10 +5,17 @@
 import type { Action } from './actions';
 import { liveOpacity } from './mixer';
 import type { AppState, GenSource, GenSourceId, YouTubeSource, YouTubeSourceId } from './state';
+import { FRESH_TEMPO, isNewVideo } from './tempo';
 import { toPlayableUrl } from './youtube';
 
 function patchYouTube(state: AppState, id: YouTubeSourceId, patch: Partial<YouTubeSource>): AppState {
   return { ...state, sources: { ...state.sources, [id]: { ...state.sources[id], ...patch } } };
+}
+
+/** Move a source to another page; a different video starts with a fresh tempo. */
+function openPage(state: AppState, id: YouTubeSourceId, url: string): AppState {
+  const fresh = isNewVideo(state.sources[id].url, url) ? FRESH_TEMPO : {};
+  return patchYouTube(state, id, { url, ...fresh });
 }
 
 function patchGen(state: AppState, id: GenSourceId, patch: Partial<GenSource>): AppState {
@@ -52,16 +59,24 @@ export function reduce(state: AppState, action: Action, now: number): AppState {
       };
     case 'youtube/open': {
       const url = toPlayableUrl(action.input);
-      return url ? patchYouTube(state, action.source, { url }) : state;
+      return url ? openPage(state, action.source, url) : state;
     }
     case 'youtube/navigated':
       return state.sources[action.source].url === action.url
         ? state
-        : patchYouTube(state, action.source, { url: action.url });
+        : openPage(state, action.source, action.url);
     case 'youtube/setQuality':
       return patchYouTube(state, action.source, { quality: action.quality });
     case 'youtube/setMuted':
       return patchYouTube(state, action.source, { muted: action.muted });
+    case 'youtube/setBpm':
+      return patchYouTube(state, action.source, { bpm: action.bpm });
+    case 'youtube/setSync':
+      return patchYouTube(state, action.source, { sync: action.on, rate: 1 });
+    case 'youtube/setRate':
+      return patchYouTube(state, action.source, { rate: action.rate, sync: false });
+    case 'youtube/setKeepPitch':
+      return patchYouTube(state, action.source, { keepPitch: action.on });
     case 'projector/set':
       return {
         ...state,

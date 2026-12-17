@@ -12,13 +12,20 @@ interface MoviePlayer extends HTMLElement {
   unloadModule?(module: string): void;
 }
 
-type GuestWindow = Window & { __ikvjInstalled?: boolean; __ikvjQuality?: string };
+type GuestWindow = Window & {
+  __ikvjInstalled?: boolean;
+  __ikvjQuality?: string;
+  __ikvjTempo?: { rate: number; keepPitch: boolean };
+  /** A nudge in progress: `rate` is in force until `until` (performance.now). */
+  __ikvjBend?: { rate: number; sign: number; until: number; timer: number };
+  __ikvjApplyTempo?: () => void;
+};
 
 /**
  * Installed once per document. Every 400ms it re-asserts what YouTube keeps
  * undoing: the video-only layout (only on watch pages, so browsing keeps the
- * full UI), skipping ads, captions off, the target quality, and the video
- * staying paused while browsing.
+ * full UI), skipping ads, captions off, the target quality, the playback
+ * speed, and the video staying paused while browsing.
  */
 export function installGuest(css: string): void {
   const w = window as GuestWindow;
@@ -81,6 +88,19 @@ export function installGuest(css: string): void {
     p.setPlaybackQuality?.(pick);
   };
 
+  // Set on the element rather than through YouTube's API, which only takes
+  // coarse steps. Any page but YouTube's own browsing pages has a say-so.
+  const applyTempo = () => {
+    const tempo = w.__ikvjTempo;
+    if (!tempo || (!isWatch() && /(^|\.)youtube\.com$/.test(location.hostname))) return;
+    const v = document.querySelector<HTMLVideoElement>('#movie_player video') ?? document.querySelector('video');
+    if (!v) return;
+    const rate = w.__ikvjBend?.rate ?? tempo.rate;
+    if (v.preservesPitch !== tempo.keepPitch) v.preservesPitch = tempo.keepPitch;
+    if (v.playbackRate !== rate) v.playbackRate = rate;
+  };
+  w.__ikvjApplyTempo = applyTempo;
+
   // Off a watch page the output is black, so a video still playing (YouTube's
   // miniplayer) would only be heard. Re-asserted because YouTube resumes it.
   const pauseMain = () => {
@@ -91,6 +111,7 @@ export function installGuest(css: string): void {
   const tick = () => {
     try {
       ensureLayout();
+      applyTempo();
       if (isWatch()) {
         handleAds();
         enforcePlayer();
@@ -107,6 +128,50 @@ export function installGuest(css: string): void {
 
 export function setQuality(quality: string): void {
   (window as GuestWindow).__ikvjQuality = quality;
+}
+
+export function setTempo(rate: number, keepPitch: boolean): void {
+  const w = window as GuestWindow;
+  w.__ikvjTempo = { rate, keepPitch };
+  // A bend was relative to the old speed; drop what is left of it.
+  if (w.__ikvjBend) clearTimeout(w.__ikvjBend.timer);
+  w.__ikvjBend = undefined;
+  w.__ikvjApplyTempo?.();
+}
+
+/**
+ * Shift playback by `ms` (+ = ahead) by running 10% fast or slow for a moment,
+ * like a DJ's pitch bend: a seek would make the picture and sound hiccup.
+ * Nudges made while one is running add up.
+ */
+export function nudge(ms: number): void {
+  const BEND = 0.1;
+  const w = window as GuestWindow;
+  const v = document.querySelector<HTMLVideoElement>('#movie_player video') ?? document.querySelector('video');
+  if (!v) return;
+  const base = w.__ikvjTempo?.rate ?? 1;
+  if (v.paused) {
+    v.currentTime = Math.max(0, v.currentTime + (ms / 1000) * base);
+    return;
+  }
+  const now = performance.now();
+  const running = w.__ikvjBend;
+  if (running) clearTimeout(running.timer);
+  const left = running ? Math.max(0, running.until - now) * running.sign * BEND : 0;
+  const total = left + ms;
+  const duration = Math.abs(total) / BEND;
+  const sign = Math.sign(total);
+  const end = () => {
+    w.__ikvjBend = undefined;
+    w.__ikvjApplyTempo?.();
+  };
+  w.__ikvjBend = {
+    rate: base * (1 + sign * BEND),
+    sign,
+    until: now + duration,
+    timer: window.setTimeout(end, duration),
+  };
+  w.__ikvjApplyTempo?.();
 }
 
 /** Transport state for the UI, or null when there is no sized video yet. */

@@ -19,8 +19,8 @@ import { QUALITIES } from './youtube';
 
 export const PERSIST_VERSION = 1;
 
-/** A YouTube source minus its page: a restart starts on YouTube's home page. */
-type SavedYouTube = Omit<YouTubeSource, 'url'>;
+/** A YouTube source minus its page, and minus the tempo that belonged to it. */
+type SavedYouTube = Omit<YouTubeSource, 'url' | 'bpm' | 'sync' | 'rate'>;
 
 /**
  * The saved subset of AppState. Left out on purpose: the players' pages (the
@@ -41,7 +41,7 @@ export interface Persisted {
 export function toPersisted(state: AppState): Persisted {
   const { order, opacity, fadeMs } = state.mixer;
   const { target, displayId } = state.projector;
-  const youtube = ({ url: _url, ...rest }: YouTubeSource): SavedYouTube => rest;
+  const youtube = ({ url: _url, bpm: _bpm, sync: _sync, rate: _rate, ...rest }: YouTubeSource): SavedYouTube => rest;
   return {
     version: PERSIST_VERSION,
     settings: state.settings,
@@ -67,6 +67,7 @@ const youtubeSchema = z.object({
   kind: z.literal('youtube'),
   quality: z.enum(QUALITIES),
   muted: z.boolean(),
+  keepPitch: z.boolean().default(true), // missing from files before tempo control
 });
 
 const genSchema = z.object({

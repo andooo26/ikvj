@@ -4,6 +4,7 @@ import { QUALITIES, QUALITY_LABEL, YOUTUBE_HOME, type Quality } from '../../../s
 import { formatTime } from '../format';
 import { command, dispatch } from '../store';
 import { PlayerPreview } from './PlayerPreview';
+import { TempoControl } from './TempoControl';
 
 /** How long the bar holds a new position until the player's status catches up. */
 const SEEK_HOLD_MS = 500;
@@ -133,9 +134,11 @@ export function YouTubeSource({
   id,
   source,
   status,
+  masterBpm,
 }: {
   id: YouTubeSourceId;
   source: YouTubeSourceState;
+  masterBpm: number;
   status: PlayerStatus | undefined;
 }) {
   const browsing = status?.page === 'browse';
@@ -173,6 +176,7 @@ export function YouTubeSource({
         </div>
       </div>
       <Transport id={id} status={status} />
+      <TempoControl id={id} source={source} masterBpm={masterBpm} disabled={!status?.video} />
     </>
   );
 }
