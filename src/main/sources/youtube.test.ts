@@ -99,4 +99,12 @@ describe('YouTubePlayer output', () => {
     await settle();
     expect(h.output).toBe(false);
   });
+
+  it('is black on the Google sign-in page', async () => {
+    load(A);
+    wc.emit('dom-ready');
+    await settle();
+    load('https://accounts.google.com/v3/signin/identifier');
+    expect(h.output).toBe(false);
+  });
 });

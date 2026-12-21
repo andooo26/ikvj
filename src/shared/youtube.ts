@@ -53,15 +53,31 @@ export function isYouTubeUrl(url: string): boolean {
 }
 
 /**
+ * Google's account pages (sign-in, consent, the prompts after it), which the
+ * preview reaches through YouTube's own "Sign in" and which show the user's
+ * address. Other Google sites (Drive videos, say) are ordinary pages.
+ */
+function isGoogleAccountUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return /^(accounts|myaccount|consent|gds)\.google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What the page is, which decides what is output:
  *  - 'watch'  YouTube playback page -> collapsed to the video, output live
  *  - 'browse' any other YouTube page (home, search, channel) -> output black,
- *             so the YouTube UI never leaks to the projector
- *  - 'other'  any non-YouTube URL -> output as is
+ *             so the YouTube UI never leaks to the projector; Google's
+ *             sign-in pages too, for the same reason
+ *  - 'other'  any other URL -> output as is
  */
 export type PageKind = 'watch' | 'browse' | 'other';
 
 export function pageKind(url: string): PageKind {
+  if (isGoogleAccountUrl(url)) return 'browse';
   if (!isYouTubeUrl(url)) return 'other';
   return /youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\//.test(url) ? 'watch' : 'browse';
 }

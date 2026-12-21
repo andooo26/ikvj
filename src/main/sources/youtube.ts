@@ -183,8 +183,8 @@ export class YouTubePlayer {
     if (!fresh && page === 'watch' && this.page === 'watch') return;
     this.page = page;
     this.pageSeq++;
-    // YouTube's own UI must never reach the projector: black while browsing,
-    // and on a watch page until it has been collapsed to the video.
+    // YouTube's own UI must never reach the projector: black while browsing
+    // or signing in, and on a watch page until it is collapsed to the video.
     if (page === 'watch') {
       this.view.setOutput(false);
       if (!fresh) this.showWhenClean(); // a fresh page does this on dom-ready
