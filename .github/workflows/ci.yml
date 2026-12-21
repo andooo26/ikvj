@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14 # Apple Silicon
+          - os: macos-15 # Apple Silicon
           - os: windows-latest # x64; no GPU, the engine falls back to WARP
     runs-on: ${{ matrix.os }}
     steps:
