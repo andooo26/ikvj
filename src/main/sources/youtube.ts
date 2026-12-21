@@ -35,7 +35,7 @@ export interface PlayerDeps extends ViewDeps {
 export class YouTubePlayer {
   private readonly view: OffscreenView;
   private page: PageKind = 'other';
-  /** Bumped by every page change, so a late settleLayout can't act on the next page. */
+  /** Bumped by every page change (not video to video), so a late settleLayout can't act on the next page. */
   private pageSeq = 0;
   private cursor = 'default';
   private statusTimer: NodeJS.Timeout | null = null;
@@ -178,15 +178,17 @@ export class YouTubePlayer {
 
   /** `fresh` = a newly loaded document, which the guest isn't in yet. */
   private setPage(page: PageKind, fresh: boolean): void {
-    const clean = !fresh && this.page === 'watch'; // video to video: already collapsed
+    // Video to video in the same document: it is collapsed already, or the wait
+    // for that is still running and must stay valid, or it would stay black.
+    if (!fresh && page === 'watch' && this.page === 'watch') return;
     this.page = page;
     this.pageSeq++;
     // YouTube's own UI must never reach the projector: black while browsing,
     // and on a watch page until it has been collapsed to the video.
-    if (page === 'watch' && !clean) {
+    if (page === 'watch') {
       this.view.setOutput(false);
       if (!fresh) this.showWhenClean(); // a fresh page does this on dom-ready
-    } else if (page !== 'watch') {
+    } else {
       this.view.setOutput(page !== 'browse');
     }
   }
