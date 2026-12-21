@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerStatus, YouTubeSource as YouTubeSourceState, YouTubeSourceId } from '../../../shared/state';
-import { QUALITIES, QUALITY_LABEL, YOUTUBE_HOME, type Quality } from '../../../shared/youtube';
+import { QUALITIES, QUALITY_LABEL, type Quality } from '../../../shared/youtube';
 import { formatTime } from '../format';
 import { command, dispatch } from '../store';
 import { PlayerPreview } from './PlayerPreview';
@@ -12,15 +12,12 @@ const SKIPS = [-3, -1, -0.5, 0.5, 1, 3];
 
 function NavBar({ id, status }: { id: YouTubeSourceId; status: PlayerStatus | undefined }) {
   const [input, setInput] = useState('');
-  const open = (value: string) => {
-    if (value.trim()) dispatch({ type: 'youtube/open', source: id, input: value });
-  };
   return (
     <form
       className="navbar"
       onSubmit={(e) => {
         e.preventDefault();
-        open(input);
+        if (input.trim()) dispatch({ type: 'youtube/search', source: id, input });
       }}
     >
       <button
@@ -32,17 +29,17 @@ function NavBar({ id, status }: { id: YouTubeSourceId; status: PlayerStatus | un
       >
         ←
       </button>
-      <button type="button" onClick={() => open(YOUTUBE_HOME)} title="YouTube のホーム">
+      <button type="button" onClick={() => dispatch({ type: 'youtube/home', source: id })} title="YouTube のホーム">
         YouTube
       </button>
       <input
         className="url"
-        placeholder="YouTube を検索、または URL を貼り付け"
+        placeholder="YouTube を検索"
         value={input}
         onChange={(e) => setInput(e.target.value)}
       />
       <button type="submit" disabled={!input.trim()}>
-        開く
+        検索
       </button>
     </form>
   );
@@ -170,7 +167,7 @@ export function YouTubeSource({
       <div className="tile-body">
         <div className="stage">
           <PlayerPreview id={id} cursor={status?.cursor ?? 'default'} />
-          {!source.url && <div className="overlay">検索するか URL を貼り付けてください</div>}
+          {!source.url && <div className="overlay">YouTube を検索してください</div>}
           {source.url && browsing && <div className="badge">閲覧中 · 出力は黒</div>}
           {status?.loading && <div className="badge right">読み込み中…</div>}
         </div>

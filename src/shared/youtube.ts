@@ -1,7 +1,5 @@
-// What the search bar accepts, and how YouTube URLs are classified. Pure so it
+// What the search bar opens, and how YouTube URLs are classified. Pure so it
 // can be shared by the reducer, the player and tests.
-
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 const VIDEO_ID_PATTERNS = [
   /[?&]v=([\w-]{11})/,
@@ -21,26 +19,14 @@ export function videoId(url: string): string | null {
   return null;
 }
 
-/** Has a scheme, or is a bare host like "youtu.be/…" (no spaces, dotted host). */
-function looksLikeUrl(s: string): boolean {
-  return SCHEME.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[^\s/]+/.test(s));
-}
-
 /**
- * Turn search-bar input into a URL to load:
- *  - any YouTube video link -> its normal watch page (the /embed/ player
- *    refuses videos whose owners disabled embedding),
- *  - any other URL -> as typed (https:// added to bare hosts),
- *  - anything else -> a YouTube search for it.
- * Returns null for empty input.
+ * The YouTube search for search-bar input, or null when it is empty. Always a
+ * search, URLs included: names can have dots in them ("Mr.Children"), and
+ * guessing which are sites ended in blank error pages.
  */
-export function toPlayableUrl(raw: string): string | null {
+export function searchUrl(raw: string): string | null {
   const input = raw.trim();
-  if (!input) return null;
-  const id = videoId(input);
-  if (id && /youtu\.?be/.test(input)) return `https://www.youtube.com/watch?v=${id}`;
-  if (looksLikeUrl(input)) return SCHEME.test(input) ? input : `https://${input}`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(input)}`;
+  return input ? `https://www.youtube.com/results?search_query=${encodeURIComponent(input)}` : null;
 }
 
 export function isYouTubeUrl(url: string): boolean {
@@ -53,15 +39,31 @@ export function isYouTubeUrl(url: string): boolean {
 }
 
 /**
+ * Google's account pages (sign-in, consent, the prompts after it), which the
+ * preview reaches through YouTube's own "Sign in" and which show the user's
+ * address. Other Google sites (Drive videos, say) are ordinary pages.
+ */
+function isGoogleAccountUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return /^(accounts|myaccount|consent|gds)\.google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What the page is, which decides what is output:
  *  - 'watch'  YouTube playback page -> collapsed to the video, output live
  *  - 'browse' any other YouTube page (home, search, channel) -> output black,
- *             so the YouTube UI never leaks to the projector
- *  - 'other'  any non-YouTube URL -> output as is
+ *             so the YouTube UI never leaks to the projector; Google's
+ *             sign-in pages too, for the same reason
+ *  - 'other'  any other URL -> output as is
  */
 export type PageKind = 'watch' | 'browse' | 'other';
 
 export function pageKind(url: string): PageKind {
+  if (isGoogleAccountUrl(url)) return 'browse';
   if (!isYouTubeUrl(url)) return 'other';
   return /youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\//.test(url) ? 'watch' : 'browse';
 }

@@ -8,11 +8,13 @@ import { playbackRate } from '../../shared/tempo';
 import { pageKind, type PageKind } from '../../shared/youtube';
 import type { Store } from '../store';
 import playerOnlyCss from '../youtube/player-only.css?raw';
-import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, skipBy, togglePlay } from '../youtube/guest';
+import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, settleLayout, skipBy, togglePlay } from '../youtube/guest';
 import { playerSession } from '../youtube/session';
 import { OffscreenView, VIEW_H, VIEW_W, type ViewDeps } from './offscreen';
 
 const STATUS_MS = 250;
+/** Chromium's net error for a load that was cancelled. */
+const ERR_ABORTED = -3;
 
 /** Electron cursor types -> CSS cursors (anything else falls back to default). */
 const CURSORS: Record<string, string> = {
@@ -35,6 +37,8 @@ export interface PlayerDeps extends ViewDeps {
 export class YouTubePlayer {
   private readonly view: OffscreenView;
   private page: PageKind = 'other';
+  /** Bumped by every page change (not video to video), so a late settleLayout can't act on the next page. */
+  private pageSeq = 0;
   private cursor = 'default';
   private statusTimer: NodeJS.Timeout | null = null;
   private readonly unsubscribe: () => void;
@@ -149,14 +153,20 @@ export class YouTubePlayer {
       this.cursor = CURSORS[type] ?? 'default';
     });
     // YouTube is a SPA: watch <-> browse happens through in-page navigation.
-    wc.on('did-navigate', (_e, url) => this.onNavigated(url));
-    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url));
+    wc.on('did-navigate', (_e, url) => this.onNavigated(url, true));
+    wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url, false));
+    // A load that fails outright (no such host, offline) shows a blank white page
+    // without navigating: keep it off the output. Aborted = replaced by another.
+    wc.on('did-fail-provisional-load', (_e, code, _desc, _url, isMainFrame) => {
+      if (isMainFrame && code !== ERR_ABORTED) this.setPage('browse', true);
+    });
     wc.on('dom-ready', () => {
       const now = this.deps.store.get();
       const src = now.sources[this.id];
       this.run(inject(setQuality, src.quality));
       this.run(inject(setTempo, playbackRate(src, now.clock.bpm), src.keepPitch));
       this.run(inject(installGuest, playerOnlyCss));
+      if (this.page === 'watch') this.showWhenClean();
     });
     // Links that want a new window open in this one instead.
     wc.setWindowOpenHandler(({ url }) => {
@@ -165,7 +175,7 @@ export class YouTubePlayer {
     });
 
     const url = state.sources[this.id].url;
-    this.setPage(url ? pageKind(url) : 'browse');
+    this.setPage(url ? pageKind(url) : 'browse', true);
     if (url) void wc.loadURL(url).catch(() => {});
   }
 
@@ -173,20 +183,43 @@ export class YouTubePlayer {
     return this.view.contents();
   }
 
-  private setPage(page: PageKind): void {
+  /** `fresh` = a newly loaded document, which the guest isn't in yet. */
+  private setPage(page: PageKind, fresh: boolean): void {
+    // Video to video in the same document: it is collapsed already, or the wait
+    // for that is still running and must stay valid, or it would stay black.
+    if (!fresh && page === 'watch' && this.page === 'watch') return;
     this.page = page;
-    // Browsing YouTube itself must never reach the projector.
-    this.view.setOutput(page !== 'browse');
+    this.pageSeq++;
+    // YouTube's own UI must never reach the projector: black while browsing
+    // or signing in, and on a watch page until it is collapsed to the video.
+    if (page === 'watch') {
+      this.view.setOutput(false);
+      if (!fresh) this.showWhenClean(); // a fresh page does this on dom-ready
+    } else {
+      this.view.setOutput(page !== 'browse');
+    }
+  }
+
+  private showWhenClean(): void {
+    const seq = this.pageSeq;
+    this.contents()
+      ?.mainFrame.executeJavaScript(inject(settleLayout))
+      .then(() => {
+        if (seq === this.pageSeq) this.view.setOutput(true);
+      })
+      .catch(() => {}); // navigated away; the next page decides
   }
 
   private run(code: string): void {
+    // The frame's own method: the WebContents one waits for the page to finish
+    // loading, which on YouTube is long after it has started to show.
     this.contents()
-      ?.executeJavaScript(code)
+      ?.mainFrame.executeJavaScript(code)
       .catch(() => {});
   }
 
-  private onNavigated(url: string): void {
-    this.setPage(pageKind(url));
+  private onNavigated(url: string, fresh: boolean): void {
+    this.setPage(pageKind(url), fresh);
     if (/^https?:/.test(url)) {
       this.deps.store.dispatch({ type: 'youtube/navigated', source: this.id, url });
     }

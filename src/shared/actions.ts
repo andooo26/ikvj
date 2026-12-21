@@ -43,8 +43,10 @@ const ActionSchema = z.discriminatedUnion('type', [
     resolution: z.enum(Object.keys(RESOLUTIONS) as [keyof typeof RESOLUTIONS]).optional(),
     fps: z.union(FRAME_RATES.map((f) => z.literal(f))).optional(),
   }),
-  /** Search-bar input: a URL or words to search YouTube for. */
-  z.object({ type: z.literal('youtube/open'), source: youtubeId, input: z.string().max(4096) }),
+  /** Search-bar input: words to search YouTube for. */
+  z.object({ type: z.literal('youtube/search'), source: youtubeId, input: z.string().max(4096) }),
+  /** Go to YouTube's top page. */
+  z.object({ type: z.literal('youtube/home'), source: youtubeId }),
   /** The page navigated by itself (a click inside it); keeps `url` restorable. */
   z.object({ type: z.literal('youtube/navigated'), source: youtubeId, url: z.url().max(8192) }),
   z.object({ type: z.literal('youtube/setQuality'), source: youtubeId, quality: z.enum(QUALITIES) }),

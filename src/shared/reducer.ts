@@ -6,7 +6,7 @@ import type { Action } from './actions';
 import { liveOpacity } from './mixer';
 import type { AppState, GenSource, GenSourceId, YouTubeSource, YouTubeSourceId } from './state';
 import { FRESH_TEMPO, isNewVideo } from './tempo';
-import { toPlayableUrl } from './youtube';
+import { searchUrl, YOUTUBE_HOME } from './youtube';
 
 function patchYouTube(state: AppState, id: YouTubeSourceId, patch: Partial<YouTubeSource>): AppState {
   return { ...state, sources: { ...state.sources, [id]: { ...state.sources[id], ...patch } } };
@@ -57,10 +57,12 @@ export function reduce(state: AppState, action: Action, now: number): AppState {
           fps: action.fps ?? state.settings.fps,
         },
       };
-    case 'youtube/open': {
-      const url = toPlayableUrl(action.input);
+    case 'youtube/search': {
+      const url = searchUrl(action.input);
       return url ? openPage(state, action.source, url) : state;
     }
+    case 'youtube/home':
+      return openPage(state, action.source, YOUTUBE_HOME);
     case 'youtube/navigated':
       return state.sources[action.source].url === action.url
         ? state
