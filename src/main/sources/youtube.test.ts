@@ -100,6 +100,18 @@ describe('YouTubePlayer output', () => {
     expect(h.output).toBe(false);
   });
 
+  it('goes black when a page fails to load, but not when a load is cancelled', async () => {
+    load(A);
+    wc.emit('dom-ready');
+    await settle();
+    wc.emit('did-fail-provisional-load', {}, -3, 'ERR_ABORTED', B, true);
+    expect(h.output).toBe(true);
+    wc.emit('did-fail-provisional-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', 'https://x.invalid/', true);
+    wc.emit('dom-ready'); // the error page's own
+    await settle();
+    expect(h.output).toBe(false);
+  });
+
   it('is black on the Google sign-in page', async () => {
     load(A);
     wc.emit('dom-ready');

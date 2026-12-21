@@ -13,6 +13,8 @@ import { playerSession } from '../youtube/session';
 import { OffscreenView, VIEW_H, VIEW_W, type ViewDeps } from './offscreen';
 
 const STATUS_MS = 250;
+/** Chromium's net error for a load that was cancelled. */
+const ERR_ABORTED = -3;
 
 /** Electron cursor types -> CSS cursors (anything else falls back to default). */
 const CURSORS: Record<string, string> = {
@@ -153,6 +155,11 @@ export class YouTubePlayer {
     // YouTube is a SPA: watch <-> browse happens through in-page navigation.
     wc.on('did-navigate', (_e, url) => this.onNavigated(url, true));
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => isMainFrame && this.onNavigated(url, false));
+    // A load that fails outright (no such host, offline) shows a blank white page
+    // without navigating: keep it off the output. Aborted = replaced by another.
+    wc.on('did-fail-provisional-load', (_e, code, _desc, _url, isMainFrame) => {
+      if (isMainFrame && code !== ERR_ABORTED) this.setPage('browse', true);
+    });
     wc.on('dom-ready', () => {
       const now = this.deps.store.get();
       const src = now.sources[this.id];
