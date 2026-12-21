@@ -8,7 +8,7 @@ import { playbackRate } from '../../shared/tempo';
 import { pageKind, type PageKind } from '../../shared/youtube';
 import type { Store } from '../store';
 import playerOnlyCss from '../youtube/player-only.css?raw';
-import { inject, installGuest, nudge, readVideo, seekTo, setQuality, setTempo, settleLayout, skipBy, togglePlay } from '../youtube/guest';
+import { inject, installGuest, nudge, readVideo, seekTo, setLoopTail, setQuality, setTempo, settleLayout, skipBy, togglePlay } from '../youtube/guest';
 import { playerSession } from '../youtube/session';
 import { OffscreenView, VIEW_H, VIEW_W, type ViewDeps } from './offscreen';
 
@@ -143,6 +143,7 @@ export class YouTubePlayer {
     if (src === was) return;
     if (src.url !== was.url && src.url !== wc.getURL()) void wc.loadURL(src.url).catch(() => {});
     if (src.quality !== was.quality) this.run(inject(setQuality, src.quality));
+    if (src.loopTail !== was.loopTail) this.run(inject(setLoopTail, src.loopTail));
     if (src.muted !== was.muted) wc.setAudioMuted(src.muted);
   }
 
@@ -165,6 +166,7 @@ export class YouTubePlayer {
       const src = now.sources[this.id];
       this.run(inject(setQuality, src.quality));
       this.run(inject(setTempo, playbackRate(src, now.clock.bpm), src.keepPitch));
+      this.run(inject(setLoopTail, src.loopTail));
       this.run(inject(installGuest, playerOnlyCss));
       if (this.page === 'watch') this.showWhenClean();
     });

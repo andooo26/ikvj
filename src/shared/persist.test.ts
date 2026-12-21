@@ -19,6 +19,7 @@ function customized(): AppState {
         sync: true,
         rate: 1.1,
         keepPitch: false,
+        loopTail: false,
       },
       D: { kind: 'gen', genre: 'dnb', intensity: 0.9, tint: -0.4, seed: 777 },
     },
@@ -59,11 +60,12 @@ describe('persist round trip', () => {
     expect(restored.sources.A).toMatchObject({ url: '', quality: 'hd1080', muted: true });
   });
 
-  it('keeps a source saved before keepPitch existed', () => {
+  it('keeps a source saved before keepPitch and loopTail existed', () => {
     const saved = JSON.parse(JSON.stringify(toPersisted(customized())));
     delete saved.sources.A.keepPitch;
+    delete saved.sources.A.loopTail;
     const restored = fromPersisted(saved, initialState());
-    expect(restored.sources.A).toMatchObject({ quality: 'hd1080', muted: true, keepPitch: true });
+    expect(restored.sources.A).toMatchObject({ quality: 'hd1080', muted: true, keepPitch: true, loopTail: true });
   });
 
   it('never restores an open projector, a running fade or the beat epoch', () => {
