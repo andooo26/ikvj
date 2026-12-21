@@ -1,7 +1,5 @@
-// What the search bar accepts, and how YouTube URLs are classified. Pure so it
+// What the search bar opens, and how YouTube URLs are classified. Pure so it
 // can be shared by the reducer, the player and tests.
-
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 const VIDEO_ID_PATTERNS = [
   /[?&]v=([\w-]{11})/,
@@ -21,26 +19,14 @@ export function videoId(url: string): string | null {
   return null;
 }
 
-/** Has a scheme, or is a bare host like "youtu.be/…" (no spaces, dotted host). */
-function looksLikeUrl(s: string): boolean {
-  return SCHEME.test(s) || (!/\s/.test(s) && /^[^\s/]+\.[^\s/]+/.test(s));
-}
-
 /**
- * Turn search-bar input into a URL to load:
- *  - any YouTube video link -> its normal watch page (the /embed/ player
- *    refuses videos whose owners disabled embedding),
- *  - any other URL -> as typed (https:// added to bare hosts),
- *  - anything else -> a YouTube search for it.
- * Returns null for empty input.
+ * The YouTube search for search-bar input, or null when it is empty. Always a
+ * search, URLs included: names can have dots in them ("Mr.Children"), and
+ * guessing which are sites ended in blank error pages.
  */
-export function toPlayableUrl(raw: string): string | null {
+export function searchUrl(raw: string): string | null {
   const input = raw.trim();
-  if (!input) return null;
-  const id = videoId(input);
-  if (id && /youtu\.?be/.test(input)) return `https://www.youtube.com/watch?v=${id}`;
-  if (looksLikeUrl(input)) return SCHEME.test(input) ? input : `https://${input}`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(input)}`;
+  return input ? `https://www.youtube.com/results?search_query=${encodeURIComponent(input)}` : null;
 }
 
 export function isYouTubeUrl(url: string): boolean {

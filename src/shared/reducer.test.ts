@@ -36,16 +36,21 @@ describe('reduce', () => {
     expect(next.mixer).toBe(prev.mixer);
   });
 
-  it('opens search-bar input as a playable URL', () => {
+  it('opens a YouTube search for search-bar input', () => {
     const prev = initialState();
-    const s = reduce(prev, { type: 'youtube/open', source: 'A', input: 'youtu.be/aqz-KE-bpKQ' });
-    expect(s.sources.A.url).toBe('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+    const s = reduce(prev, { type: 'youtube/search', source: 'A', input: '再現.leaper' });
+    expect(s.sources.A.url).toBe('https://www.youtube.com/results?search_query=%E5%86%8D%E7%8F%BE.leaper');
     expect(s.sources.B).toBe(prev.sources.B);
+  });
+
+  it('goes to the YouTube top page', () => {
+    const s = reduce(initialState(), { type: 'youtube/home', source: 'B' });
+    expect(s.sources.B.url).toBe('https://www.youtube.com/');
   });
 
   it('ignores empty search-bar input', () => {
     const prev = initialState();
-    expect(reduce(prev, { type: 'youtube/open', source: 'A', input: '  ' })).toBe(prev);
+    expect(reduce(prev, { type: 'youtube/search', source: 'A', input: '  ' })).toBe(prev);
   });
 
   it('follows navigation, but returns the same state when nothing changed', () => {

@@ -1,39 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { pageKind, toPlayableUrl, videoId } from './youtube';
+import { pageKind, searchUrl, videoId } from './youtube';
 
-describe('toPlayableUrl', () => {
+describe('searchUrl', () => {
   it.each([
-    ['https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=30', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'],
-    ['https://youtu.be/aqz-KE-bpKQ?si=x', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'],
-    ['youtu.be/aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'],
-    ['https://www.youtube.com/embed/aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'],
-    ['https://www.youtube.com/shorts/aqz-KE-bpKQ', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'],
-  ])('normalizes YouTube link %s', (input, expected) => {
-    expect(toPlayableUrl(input)).toBe(expected);
-  });
-
-  it('keeps other URLs and adds a scheme to bare hosts', () => {
-    expect(toPlayableUrl('https://vimeo.com/123')).toBe('https://vimeo.com/123');
-    expect(toPlayableUrl('example.com/video')).toBe('https://example.com/video');
-  });
-
-  it('turns free text into a YouTube search', () => {
-    expect(toPlayableUrl('  lofi hip hop  ')).toBe(
-      'https://www.youtube.com/results?search_query=lofi%20hip%20hop',
-    );
-    expect(toPlayableUrl('ボカロ')).toBe(
-      'https://www.youtube.com/results?search_query=%E3%83%9C%E3%82%AB%E3%83%AD',
-    );
+    ['  lofi hip hop  ', 'lofi%20hip%20hop'],
+    ['ボカロ', '%E3%83%9C%E3%82%AB%E3%83%AD'],
+    ['再現.leaper', '%E5%86%8D%E7%8F%BE.leaper'],
+    ['Mr.Children', 'Mr.Children'],
+    ['example.com/video', 'example.com%2Fvideo'],
+    ['https://youtu.be/aqz-KE-bpKQ', 'https%3A%2F%2Fyoutu.be%2Faqz-KE-bpKQ'],
+  ])('searches YouTube for %s', (input, query) => {
+    expect(searchUrl(input)).toBe(`https://www.youtube.com/results?search_query=${query}`);
   });
 
   it('ignores empty input', () => {
-    expect(toPlayableUrl('   ')).toBeNull();
-  });
-
-  it('does not treat a v= parameter on another site as YouTube', () => {
-    expect(toPlayableUrl('https://example.com/?v=aqz-KE-bpKQ')).toBe(
-      'https://example.com/?v=aqz-KE-bpKQ',
-    );
+    expect(searchUrl('   ')).toBeNull();
   });
 });
 

@@ -62,7 +62,7 @@ describe('tempo actions', () => {
     actions.reduce((acc, a) => reduce(acc, a, 0), s);
   const playing = run(
     initialState(),
-    { type: 'youtube/open', source: 'A', input: `${WATCH}aqz-KE-bpKQ` },
+    { type: 'youtube/navigated', source: 'A', url: `${WATCH}aqz-KE-bpKQ` },
     { type: 'youtube/setBpm', source: 'A', bpm: 120 },
     { type: 'youtube/setSync', source: 'A', on: true },
   );
