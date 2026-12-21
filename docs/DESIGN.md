@@ -121,7 +121,7 @@ Phase 0 で共有テクスチャの経路が成り立たなかったら、CPU �
 | パッケージング | electron-builder（mac は dmg/zip、Win は NSIS） |
 | UI | React |
 | テスト | Vitest（URL の解析、store の更新処理、汎用パラメータ、ミキサーの状態遷移など） |
-| CI | GitHub Actions：macos-14（arm64）と windows-latest（x64）でビルド・テスト・addon の読み込み確認を行い、タグを打ったら Releases に配布物を置く |
+| CI | GitHub Actions：macos-15（arm64）と windows-latest（x64）でビルド・テスト・addon の読み込み確認を行い、タグを打ったら Releases に配布物を置く |
 
 ## 5. ディレクトリ構成
 
