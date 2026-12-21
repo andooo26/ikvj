@@ -61,6 +61,7 @@ const ActionSchema = z.discriminatedUnion('type', [
   /** Set the speed by hand, which also leaves sync. */
   z.object({ type: z.literal('youtube/setRate'), source: youtubeId, rate: z.number().min(MIN_RATE).max(MAX_RATE) }),
   z.object({ type: z.literal('youtube/setKeepPitch'), source: youtubeId, on: z.boolean() }),
+  z.object({ type: z.literal('youtube/setLoopTail'), source: youtubeId, on: z.boolean() }),
   z.object({
     type: z.literal('projector/set'),
     target: z.enum(OUTPUT_IDS).optional(),

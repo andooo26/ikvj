@@ -44,6 +44,8 @@ export interface YouTubeSource {
   rate: number;
   /** Keep the pitch when the speed isn't 1x. */
   keepPitch: boolean;
+  /** Just before the end, jump 30 s back, so the video never runs out. */
+  loopTail: boolean;
 }
 
 export interface GenSource {
@@ -120,6 +122,7 @@ function initialYouTube(): YouTubeSource {
     sync: false,
     rate: 1,
     keepPitch: true,
+    loopTail: true,
   };
 }
 

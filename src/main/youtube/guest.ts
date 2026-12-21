@@ -10,6 +10,7 @@ interface MoviePlayer extends HTMLElement {
   setPlaybackQuality?(q: string): void;
   setOption?(module: string, option: string, value: unknown): void;
   unloadModule?(module: string): void;
+  getVideoData?(): { isLive?: boolean } | undefined;
 }
 
 type GuestWindow = Window & {
@@ -19,6 +20,7 @@ type GuestWindow = Window & {
   /** A nudge in progress: `rate` is in force until `until` (performance.now). */
   __ikvjBend?: { rate: number; sign: number; until: number; timer: number };
   __ikvjApplyTempo?: () => void;
+  __ikvjLoopTail?: boolean;
   __ikvjEnsureLayout?: () => void;
 };
 
@@ -111,6 +113,22 @@ export function installGuest(css: string): void {
     if (v && !v.paused) v.pause();
   };
 
+  // In the last second, go 30 s back (or to the start of a shorter video), so
+  // the video never ends and YouTube never moves on to one nobody picked.
+  const loopTail = () => {
+    if (!w.__ikvjLoopTail || !isWatch()) return;
+    // An ad has to end, and a live stream is always at its end.
+    if (document.querySelector('.ad-showing, .ytp-ad-player-overlay')) return;
+    const p = document.getElementById('movie_player') as MoviePlayer | null;
+    if (p?.getVideoData?.()?.isLive) return;
+    const v = p?.querySelector('video') ?? document.querySelector('video');
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 1) return;
+    if ((v.paused && !v.ended) || v.currentTime < v.duration - 1) return;
+    const ended = v.ended;
+    v.currentTime = Math.max(0, v.currentTime - 30);
+    if (ended) void v.play().catch(() => {});
+  };
+
   const tick = () => {
     try {
       ensureLayout();
@@ -127,6 +145,7 @@ export function installGuest(css: string): void {
   };
   tick();
   setInterval(tick, 400);
+  setInterval(loopTail, 100); // often enough to catch the last second at any speed
 }
 
 /**
@@ -141,6 +160,10 @@ export function settleLayout(): Promise<void> {
 
 export function setQuality(quality: string): void {
   (window as GuestWindow).__ikvjQuality = quality;
+}
+
+export function setLoopTail(on: boolean): void {
+  (window as GuestWindow).__ikvjLoopTail = on;
 }
 
 export function setTempo(rate: number, keepPitch: boolean): void {

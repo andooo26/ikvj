@@ -45,7 +45,15 @@ function NavBar({ id, status }: { id: YouTubeSourceId; status: PlayerStatus | un
   );
 }
 
-function Transport({ id, status }: { id: YouTubeSourceId; status: PlayerStatus | undefined }) {
+function Transport({
+  id,
+  status,
+  loopTail,
+}: {
+  id: YouTubeSourceId;
+  status: PlayerStatus | undefined;
+  loopTail: boolean;
+}) {
   const video = status?.video ?? null;
   // While dragging the seek bar, show the drag position instead of playback.
   const [scrub, setScrub] = useState<number | null>(null);
@@ -118,6 +126,14 @@ function Transport({ id, status }: { id: YouTubeSourceId; status: PlayerStatus |
         onBlur={endScrub}
       />
       <span className="num muted">{formatTime(duration)}</span>
+      <button
+        className={loopTail ? 'toggle on' : 'toggle'}
+        aria-pressed={loopTail}
+        onClick={() => dispatch({ type: 'youtube/setLoopTail', source: id, on: !loopTail })}
+        title={loopTail ? '終わりの 1 秒前で 30 秒前に戻る' : '最後まで再生する（そのあと別の動画に進むことがある）'}
+      >
+        末尾ループ
+      </button>
       {video && (
         <span className="num muted" title="今の解像度 / この動画の最大">
           {video.height}p / {video.maxHeight ? `${video.maxHeight}p` : '—'}
@@ -172,7 +188,7 @@ export function YouTubeSource({
           {status?.loading && <div className="badge right">読み込み中…</div>}
         </div>
       </div>
-      <Transport id={id} status={status} />
+      <Transport id={id} status={status} loopTail={source.loopTail} />
       <TempoControl id={id} source={source} masterBpm={masterBpm} disabled={!status?.video} />
     </>
   );

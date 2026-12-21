@@ -68,6 +68,7 @@ const youtubeSchema = z.object({
   quality: z.enum(QUALITIES),
   muted: z.boolean(),
   keepPitch: z.boolean().default(true), // missing from files before tempo control
+  loopTail: z.boolean().default(true), // missing from files before the tail loop
 });
 
 const genSchema = z.object({

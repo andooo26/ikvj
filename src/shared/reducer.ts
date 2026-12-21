@@ -79,6 +79,8 @@ export function reduce(state: AppState, action: Action, now: number): AppState {
       return patchYouTube(state, action.source, { rate: action.rate, sync: false });
     case 'youtube/setKeepPitch':
       return patchYouTube(state, action.source, { keepPitch: action.on });
+    case 'youtube/setLoopTail':
+      return patchYouTube(state, action.source, { loopTail: action.on });
     case 'projector/set':
       return {
         ...state,
